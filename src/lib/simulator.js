@@ -11,10 +11,10 @@ const status = (d) => (d.offline ? 'offline' : d.speed > 3 ? 'moving' : 'idle')
 const devices = NAMES.map((name, i) => {
   const p = PLACES[i], now = Date.now()
   const d = {
-    id: `DV-${1040 + i}`, name, user: USERS[i], home: [p.lat, p.lng],
+    id: `DV-${1040 + i}`, name, group: p.n.split(', ')[1], user: USERS[i], home: [p.lat, p.lng],
     lat: p.lat + r(-0.003, 0.003), lng: p.lng + r(-0.003, 0.003),
     heading: r(0, 360), speed: i % 5 === 0 ? 0 : r(20, 50), battery: r(25, 100),
-    signal: 1 + Math.floor(r(0, 4)), accuracy: Math.round(r(4, 9)), offline: i === 3 || i === 9,
+    signal: 1 + Math.floor(r(0, 4)), accuracy: Math.round(r(4, 9)), offline: i === 3 || i === 6 || i === 9, locationOff: i === 6,
     lastSeen: now, trail: [], km: r(30, 120), movingSec: r(8, 20) * 3600, idleSec: r(2, 6) * 3600
   }
   if (i === 1) d.battery = 19.5

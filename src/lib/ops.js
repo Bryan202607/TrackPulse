@@ -21,6 +21,22 @@ export const ops = {
 }
 export const subscribeOps = (f) => { subs.add(f); return () => subs.delete(f) }
 
+// Acquittement : une alerte traitée sort de la liste (moins de fatigue d'alertes). Mémorisé sur cet appareil.
+const ackedSet = new Set(load('acked', []))
+export const isAcked = (id) => ackedSet.has(id)
+export const unackedCount = () => ops.alerts.filter((a) => !ackedSet.has(a.id)).length
+export function ack(ids) { ids.forEach((i) => ackedSet.add(i)); save('acked', [...ackedSet].slice(-500)); notify() }
+
+// Appareil perdu ou volé : partagé via Firestore en mode réel, local en démo.
+const lostSet = new Set(load('lost', []))
+export const isLost = (d) => !!d.lost || lostSet.has(d.id)
+export function toggleLost(d, user) {
+  const lost = !isLost(d)
+  if (DEMO) { if (lost) lostSet.add(d.id); else lostSet.delete(d.id); save('lost', [...lostSet]); notify() }
+  else fsx().then(({ db, doc, updateDoc }) => updateDoc(doc(db, 'devices', d.id), { lost })).catch(() => {})
+  audit(lost ? 'Appareil signalé perdu' : 'Appareil retrouvé', d.name, user)
+}
+
 export function audit(action, detail, user) {
   const e = { t: Date.now(), user, action, detail }
   if (!DEMO) return fsx().then(({ db, addDoc, collection }) => addDoc(collection(db, 'audit'), e)).catch(() => {})
@@ -56,6 +72,7 @@ function check() {
   for (const d of fleet.getAll()) {
     if (d.offline || d.lat == null) continue
     if (d.speed > ops.limits.speed) push(d, 'speed', 'bad', `${d.name} roule à ${Math.round(d.speed)} km/h (limite ${ops.limits.speed})`)
+    if (isLost(d) && d.speed > 3) push(d, 'lost', 'bad', `${d.name} (signalé perdu) est en mouvement`, 300000)
     if (d.battery < ops.limits.battery) push(d, 'battery', 'warn', `${d.name} : batterie à ${Math.round(d.battery)} %`, 300000)
     for (const z of ops.zones) {
       const now = dist(d.lat, d.lng, z.lat, z.lng) <= z.r, k = d.id + z.id

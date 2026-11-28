@@ -13,7 +13,7 @@ function fromDoc(id, v) {
   const off = v.status !== 'active' || !p || Date.now() - seen > 300000
   const kmh = (p?.speed || 0) * 3.6
   return {
-    ...v, id, user: v.userName, lat: p?.lat ?? null, lng: p?.lng ?? null, heading: p?.heading || 0, speed: kmh,
+    ...v, id, user: v.userName, group: v.group || null, locationOff: v.locationState === 'denied', lat: p?.lat ?? null, lng: p?.lng ?? null, heading: p?.heading || 0, speed: kmh,
     battery: p?.battery ?? 100, signal: 3, accuracy: Math.round(p?.accuracy || 0), offline: off,
     lastSeen: seen || Date.now(), status: off ? 'offline' : kmh > 3 ? 'moving' : 'idle', trail: tr, km: st.km || 0, movingSec: st.movingSec || 0, idleSec: st.idleSec || 0
   }

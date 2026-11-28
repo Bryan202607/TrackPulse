@@ -27,6 +27,20 @@ export async function register(name, email, password) {
   await fs.setDoc(fs.doc(db, 'users', user.uid), { name, email, role: 'member', createdAt: fs.serverTimestamp() })
   return { email, uid: user.uid, role: 'member' }
 }
+export async function resetPassword(email) {
+  const { auth } = await import('../firebase')
+  await (await import('firebase/auth')).sendPasswordResetEmail(auth, email)
+}
+// Suppression du compte (droit à l'effacement) : redemande le mot de passe, efface le profil puis le compte.
+export async function deleteAccount(password) {
+  if (DEMO) { localStorage.clear(); sessionStorage.clear(); return }
+  const { auth, db } = await import('../firebase')
+  const fa = await import('firebase/auth'); const fs = await import('firebase/firestore')
+  const u = auth.currentUser
+  await fa.reauthenticateWithCredential(u, fa.EmailAuthProvider.credential(u.email, password))
+  await fs.deleteDoc(fs.doc(db, 'users', u.uid))
+  await fa.deleteUser(u)
+}
 export async function signOutUser() {
   localStorage.removeItem('demo-user'); sessionStorage.removeItem('demo-user')
   if (!DEMO) { const { auth } = await import('../firebase'); await (await import('firebase/auth')).signOut(auth) }
