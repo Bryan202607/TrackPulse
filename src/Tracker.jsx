@@ -14,7 +14,13 @@ export default function Tracker({ deviceId, onGone }) {
   useEffect(() => {
     if (!deviceId) return
     const ref = doc(db, 'devices', deviceId)
-    let watchId = null, active = false, last = null
+    let watchId = null, active = false, last = null, perm = null
+    // Les administrateurs voient si la localisation est désactivée sur cet appareil.
+    navigator.permissions?.query({ name: 'geolocation' }).then((p) => {
+      perm = p
+      const report = () => updateDoc(ref, { locationState: p.state }).catch(() => {})
+      report(); p.onchange = report
+    }).catch(() => {})
 
     const onPos = async ({ latitude: la, longitude: ln, accuracy, speed, heading }) => {
       if (isWeekend()) return stop()
@@ -56,7 +62,7 @@ export default function Tracker({ deviceId, onGone }) {
       tick()
     })
     const timer = setInterval(tick, 60000)
-    return () => { stop(); unsub(); clearInterval(timer) }
+    return () => { stop(); unsub(); clearInterval(timer); if (perm) perm.onchange = null }
   }, [deviceId])
 
   return null
