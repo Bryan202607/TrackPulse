@@ -1,17 +1,22 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from 'react'
+import { Bell, FileText, LayoutDashboard, PanelLeft, Radar, ScrollText, Settings, Smartphone } from 'lucide-react'
 import { useFleet, useOnline } from '../lib/useFleet'
 import { isWeekend } from '../lib/schedule'
 import { csvCell, exportTrail, hms } from '../lib/format'
 import { DEMO } from '../lib/session'
 import { startSource } from '../lib/source'
-import { addZone, audit, ops, startOps, subscribeOps } from '../lib/ops'
+import { addZone, audit, ops, startOps, subscribeOps, toggleLost, unackedCount } from '../lib/ops'
 import MapView from '../components/MapView.jsx'
 import Sidebar from '../components/Sidebar.jsx'
 import Drawer from '../components/Drawer.jsx'
-import { AlertsPanel, AuditPanel, ReportPanel, Sheet, ZonesPanel } from '../components/Panels.jsx'
+import SettingsPanel from '../components/SettingsPanel.jsx'
+import LocationGate from '../components/LocationGate.jsx'
+import { Logo } from '../components/Icons.jsx'
+import { AlertsPanel, AuditPanel, OverviewPanel, ReportPanel, Sheet, ZonesPanel } from '../components/Panels.jsx'
 
 const Devices = lazy(() => import('./Devices.jsx'))
 const Tracker = lazy(() => import('../Tracker.jsx'))
+const TITLES = { overview: 'Vue d’ensemble', alerts: 'Alertes', zones: 'Zones', report: 'Rapport hebdomadaire', audit: 'Journal d’audit', devices: 'Appareils', settings: 'Paramètres' }
 
 export default function Fleet({ user, onSignOut }) {
   const { devices, loading } = useFleet()
@@ -22,6 +27,7 @@ export default function Fleet({ user, onSignOut }) {
   const [selectedId, setSelectedId] = useState(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
+  const [group, setGroup] = useState('all')
   const [open, setOpen] = useState(true)
   const [focus, setFocus] = useState(null)
   const [replay, setReplay] = useState(null)
@@ -31,6 +37,7 @@ export default function Fleet({ user, onSignOut }) {
 
   useEffect(() => startOps(user), [user])
   useEffect(() => subscribeOps(force), [])
+  useEffect(() => { let off = () => {}; startSource(user).then((f) => { off = f }); return () => off() }, [user])
   useEffect(() => {
     const f = (e) => {
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
@@ -42,10 +49,9 @@ export default function Fleet({ user, onSignOut }) {
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
   }, [sheet, selectedId])
-  useEffect(() => { let off = () => {}; startSource(user).then((f) => { off = f }); return () => off() }, [user])
-
   // Onglet du navigateur : le nombre d'alertes s'affiche même si la fenêtre est en arrière-plan.
-  useEffect(() => { document.title = ops.alerts.length ? `(${ops.alerts.length}) TrackPulse` : 'TrackPulse' })
+  useEffect(() => { document.title = unackedCount() ? `(${unackedCount()}) TrackPulse` : 'TrackPulse' })
+
   const select = (id) => { setSelectedId(id); setReplay(null); setFocus({ id, n: Date.now() }) }
   const doExport = (d) => { exportTrail(d); audit('Export du trajet', d.name, user.email) }
   const doZone = (d) => {
@@ -58,34 +64,52 @@ export default function Fleet({ user, onSignOut }) {
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'rapport-hebdo.csv'; a.click()
     audit('Export du rapport', 'rapport-hebdo.csv', user.email)
   }
-  const tabs = [['alerts', `Alertes${ops.alerts.length ? ` (${ops.alerts.length})` : ''}`], ['zones', 'Zones'], ['report', 'Rapports'],
-    ...(isAdmin ? [['audit', 'Journal']] : []), ...(!DEMO ? [['devices', 'Appareils']] : [])]
-  const titles = { alerts: 'Alertes', zones: 'Zones', report: 'Rapport hebdomadaire', audit: 'Journal d’audit', devices: 'Appareils' }
+  const logout = async () => {
+    await Promise.race([audit('Déconnexion', '', user.email), new Promise((r) => setTimeout(r, 1500))])
+    onSignOut()
+  }
+  const nav = [
+    ['overview', LayoutDashboard, 'Vue d’ensemble', 0],
+    ['alerts', Bell, 'Alertes', unackedCount()],
+    ['zones', Radar, 'Zones', 0],
+    ['report', FileText, 'Rapports', 0],
+    ...(isAdmin ? [['audit', ScrollText, 'Journal', 0]] : []),
+    ...(!DEMO ? [['devices', Smartphone, 'Appareils', 0]] : [])
+  ]
+  const toggle = (k) => setSheet(sheet === k ? null : k)
 
   return (
     <div className="fleet">
       <MapView hidden={weekend} selectedId={selectedId} onSelect={select} focus={focus} replay={replay} />
-      <div className="glass topbar">
-        <button className="icon" onClick={() => setOpen(!open)} aria-label="Afficher ou masquer la liste">☰</button>
-        <strong>TrackPulse</strong>
-        <nav className="tabs">{tabs.map(([k, l]) => <button key={k} className={sheet === k ? 'on' : ''} onClick={() => setSheet(sheet === k ? null : k)}>{l}</button>)}</nav>
-        <span className="muted mono who">{user.email} · {isAdmin ? 'admin' : 'membre'}</span>
-        <button className="icon txt" onClick={async () => { await Promise.race([audit('Déconnexion', '', user.email), new Promise((r) => setTimeout(r, 1500))]); onSignOut() }}>Quitter</button>
-      </div>
-      {open && <Sidebar {...{ devices, loading, query, setQuery, filter, setFilter, selectedId, onSelect: select }} />}
+      <nav className="rail" aria-label="Navigation principale">
+        <div className="rail-logo"><Logo size={30} /></div>
+        <button className={open ? 'on' : ''} onClick={() => setOpen(!open)} title="Liste des appareils" aria-label="Liste des appareils" aria-pressed={open}><PanelLeft size={20} /></button>
+        {nav.map(([k, Icon, label, n]) => (
+          <button key={k} className={sheet === k ? 'on' : ''} onClick={() => toggle(k)} title={label} aria-label={label}>
+            <Icon size={20} />{n > 0 && <span className="count">{n > 9 ? '9+' : n}</span>}
+          </button>
+        ))}
+        <span className="spacer" />
+        <button className={sheet === 'settings' ? 'on' : ''} onClick={() => toggle('settings')} title="Paramètres" aria-label="Paramètres"><Settings size={20} /></button>
+        <div className="avatar" title={user.email}>{(user.email || '?')[0].toUpperCase()}</div>
+      </nav>
+      {open && <Sidebar {...{ devices, loading, query, setQuery, filter, setFilter, group, setGroup, selectedId, onSelect: select }} />}
       {sheet && (
-        <Sheet title={titles[sheet]} onClose={() => setSheet(null)}>
+        <Sheet title={TITLES[sheet]} onClose={() => setSheet(null)}>
+          {sheet === 'overview' && <OverviewPanel devices={devices} onOpen={(id) => { select(id); setSheet(null) }} />}
           {sheet === 'alerts' && <AlertsPanel />}
           {sheet === 'zones' && <ZonesPanel isAdmin={isAdmin} user={user} />}
           {sheet === 'report' && <ReportPanel devices={devices} onExport={exportReport} />}
           {sheet === 'audit' && <AuditPanel />}
+          {sheet === 'settings' && <SettingsPanel user={user} isAdmin={isAdmin} onSignOut={logout} openSheet={setSheet} />}
           {sheet === 'devices' && <Suspense fallback={null}><Devices user={user} isAdmin={isAdmin} devices={devices} deviceId={deviceId} setDeviceId={setDeviceId} /></Suspense>}
         </Sheet>
       )}
-      {selected && <Drawer d={selected} isAdmin={isAdmin} replay={replay} setReplay={setReplay} onClose={() => { setSelectedId(null); setReplay(null) }} onCenter={(id) => setFocus({ id, n: Date.now() })} onExport={doExport} onZone={doZone} />}
+      {selected && <Drawer d={selected} isAdmin={isAdmin} replay={replay} setReplay={setReplay} onClose={() => { setSelectedId(null); setReplay(null) }} onCenter={(id) => setFocus({ id, n: Date.now() })} onExport={doExport} onZone={doZone} onLost={(d) => toggleLost(d, user.email)} />}
       {!online && <div className="banner bad" role="status">Connexion perdue. Données figées à <span className="mono">{hms(since)}</span>.</div>}
       {!DEMO && user.verified === false && <div className="banner" style={{ bottom: 152 }} role="status">E-mail non vérifié : vérifiez-le puis reconnectez-vous pour enregistrer un appareil.</div>}
       {weekend && <div className="banner" role="status">Suivi suspendu pendant le week-end. Il reprend lundi.</div>}
+      {!DEMO && deviceId && <LocationGate />}
       {!DEMO && deviceId && <Suspense fallback={null}><Tracker deviceId={deviceId} onGone={() => { localStorage.removeItem('deviceId'); setDeviceId(null) }} /></Suspense>}
     </div>
   )
