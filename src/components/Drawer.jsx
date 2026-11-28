@@ -1,4 +1,6 @@
 import { useRef } from 'react'
+import { Crosshair, Download, ShieldAlert, X } from 'lucide-react'
+import { isLost } from '../lib/ops'
 import { STATUS, ago, coord, exportTrail, hms, nearestPlace } from '../lib/format'
 import { Signal } from './Sidebar.jsx'
 
@@ -40,7 +42,7 @@ function useSheetDrag(onClose) {
   }
 }
 
-export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCenter, onExport, onZone }) {
+export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCenter, onExport, onZone, onLost }) {
   const last = Math.max(0, d.trail.length - 1)
   const { ref, handlers } = useSheetDrag(onClose)
   const s = STATUS[d.status]
@@ -49,9 +51,10 @@ export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCente
       <div className="grab" {...handlers} aria-hidden="true" />
       <header>
         <div><strong>{d.name}</strong><div className="mono muted">{d.id}</div></div>
-        <button className="icon" onClick={onClose} aria-label="Fermer">✕</button>
+        <button className="icon" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
       </header>
       <span className="pill" style={{ color: s.color, borderColor: s.color }}><i className="dot" style={{ background: s.color }} />{s.label}</span>
+      {isLost(d) && <span className="pill" style={{ color: '#DC2626', borderColor: '#DC2626' }}>Perdu ou volé</span>}
       <section>
         <Row k="Utilisateur" v={d.user} />
         <Row k="Vitesse" v={`${Math.round(d.speed)} km/h`} mono />
@@ -80,11 +83,16 @@ export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCente
         ) : (
           <button className="secondary" disabled={d.trail.length < 2} onClick={() => setReplay({ id: d.id, i: last })}>Relire le trajet</button>
         )}
-        {isAdmin && <button className="secondary" style={{ marginTop: 8 }} onClick={() => onZone(d)}>Créer une zone ici</button>}
+        {isAdmin && (
+          <>
+            <button className="secondary" style={{ marginTop: 8 }} onClick={() => onZone(d)}>Créer une zone ici</button>
+            <button className="secondary" style={{ marginTop: 8 }} onClick={() => onLost(d)}><ShieldAlert size={15} /> {isLost(d) ? 'Marquer comme retrouvé' : 'Signaler perdu'}</button>
+          </>
+        )}
       </section>
       <div className="actions">
-        <button className="primary" onClick={() => onCenter(d.id)}>Centrer</button>
-        <button className="secondary" onClick={() => onExport(d)} disabled={!d.trail.length}>Exporter le trajet</button>
+        <button className="primary" onClick={() => onCenter(d.id)}><Crosshair size={15} /> Centrer</button>
+        <button className="secondary" onClick={() => onExport(d)} disabled={!d.trail.length}><Download size={15} /> Exporter le trajet</button>
       </div>
     </aside>
   )

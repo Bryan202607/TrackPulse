@@ -1,21 +1,59 @@
-import { hms } from '../lib/format'
-import { ops, removeZone } from '../lib/ops'
+import { useState } from 'react'
+import { Check, X } from 'lucide-react'
+import { STATUS, hms } from '../lib/format'
+import { overview, safetyScore } from '../lib/stats'
+import { ack, isAcked, isLost, ops, removeZone, unackedCount } from '../lib/ops'
 
 export const Sheet = ({ title, onClose, children }) => (
   <aside className="panel sheet">
-    <header><strong>{title}</strong><button className="icon" onClick={onClose} aria-label="Fermer">✕</button></header>
+    <header><strong>{title}</strong><button className="icon" onClick={onClose} aria-label="Fermer"><X size={16} /></button></header>
     <div className="sheet-body">{children}</div>
   </aside>
 )
 
 export function AlertsPanel() {
-  if (!ops.alerts.length) return <p className="muted">Aucune alerte pour le moment. Limites : {ops.limits.speed} km/h, batterie {ops.limits.battery} %.</p>
-  return ops.alerts.map((a) => (
-    <div className="kv" key={a.id}>
-      <span><i className="dot" style={{ background: a.level === 'bad' ? '#DC2626' : '#D97706' }} /> {a.text}</span>
-      <span className="mono">{hms(a.t)}</span>
-    </div>
-  ))
+  const [level, setLevel] = useState('all')
+  const [showAcked, setShowAcked] = useState(false)
+  const list = ops.alerts.filter((a) => (level === 'all' || a.level === level) && (showAcked || !isAcked(a.id)))
+  return (
+    <>
+      <div className="row-actions">
+        <div className="seg" role="group" aria-label="Gravité">
+          {[['all', 'Toutes'], ['bad', 'Graves'], ['warn', 'Avertissements']].map(([k, l]) => (
+            <button key={k} className={level === k ? 'on' : ''} aria-pressed={level === k} onClick={() => setLevel(k)}>{l}</button>
+          ))}
+        </div>
+        <button className="secondary" disabled={!list.length} onClick={() => ack(list.map((a) => a.id))}>Tout acquitter</button>
+      </div>
+      <label className="check"><input type="checkbox" checked={showAcked} onChange={(e) => setShowAcked(e.target.checked)} /> Afficher les alertes acquittées</label>
+      {!list.length && <p className="muted">Aucune alerte à traiter. Limites : {ops.limits.speed} km/h, batterie {ops.limits.battery} %.</p>}
+      {list.map((a) => (
+        <div className="kv" key={a.id} style={{ opacity: isAcked(a.id) ? 0.55 : 1 }}>
+          <span><i className="dot" style={{ background: a.level === 'bad' ? '#DC2626' : '#D97706' }} /> {a.text}<br /><span className="mono muted small">{hms(a.t)}</span></span>
+          {!isAcked(a.id) && <button className="icon txt" onClick={() => ack([a.id])} aria-label="Acquitter"><Check size={16} /> Acquitter</button>}
+        </div>
+      ))}
+    </>
+  )
+}
+
+export function OverviewPanel({ devices, onOpen }) {
+  const o = overview(devices)
+  const watch = devices.filter((d) => isLost(d) || d.offline || d.locationOff || d.battery < ops.limits.battery).slice(0, 6)
+  const cards = [['Appareils', o.total], ['En mouvement', o.moving], ['À l’arrêt', o.idle], ['Hors ligne', o.offline], ['Batterie faible', o.low], ['Alertes à traiter', unackedCount()], ['Km cette semaine', o.km.toFixed(0)], ['Arrêt cumulé', `${o.idleH.toFixed(0)} h`]]
+  return (
+    <>
+      <div className="kpis">{cards.map(([k, v]) => <div className="kpi" key={k}><span className="mono big">{v}</span><span className="muted small">{k}</span></div>)}</div>
+      <h3 className="sub-h">À surveiller</h3>
+      {watch.length === 0 && <p className="muted">Rien à signaler.</p>}
+      {watch.map((d) => (
+        <button className="item" key={d.id} onClick={() => onOpen(d.id)}>
+          <i className="dot" style={{ background: STATUS[d.status].color }} />
+          <span className="grow"><strong>{d.name}</strong><small>{isLost(d) ? 'Signalé perdu' : d.locationOff ? 'Localisation désactivée' : d.offline ? 'Hors ligne' : `Batterie ${Math.round(d.battery)} %`}</small></span>
+        </button>
+      ))}
+    </>
+  )
 }
 
 export function ZonesPanel({ isAdmin, user }) {
@@ -38,7 +76,7 @@ export function ReportPanel({ devices, onExport }) {
     <>
       <p className="muted small">Semaine en cours. Distance, temps de route et temps d’arrêt par appareil.</p>
       <table>
-        <thead><tr><th>Appareil</th><th>Km</th><th>Route</th><th>Arrêt</th><th>Alertes</th></tr></thead>
+        <thead><tr><th>Appareil</th><th>Km</th><th>Route</th><th>Arrêt</th><th>Alertes</th><th>Score</th></tr></thead>
         <tbody>
           {rows.map((d) => (
             <tr key={d.id}>
@@ -47,10 +85,12 @@ export function ReportPanel({ devices, onExport }) {
               <td className="mono">{(d.movingSec / 3600).toFixed(1)} h</td>
               <td className="mono">{(d.idleSec / 3600).toFixed(1)} h</td>
               <td className="mono">{ops.alerts.filter((a) => a.deviceId === d.id).length}</td>
+              <td className="mono">{safetyScore(d, ops.alerts)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <p className="muted small">Score de conduite : 100 points, moins 8 par excès de vitesse. La formule est volontairement simple et visible.</p>
       <button className="secondary" onClick={() => onExport(rows)}>Exporter en CSV</button>
     </>
   )
