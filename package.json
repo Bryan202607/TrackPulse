@@ -1,7 +1,7 @@
 {
   "name": "trackpulse",
   "private": true,
-  "version": "0.6.3",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,8 @@
     "@capacitor/core": "^6.1.2",
     "@capacitor/android": "^6.1.2",
     "@capacitor/ios": "^6.1.2",
-    "@capacitor-community/background-geolocation": "^1.2.20"
+    "@capacitor-community/background-geolocation": "^1.2.20",
+    "lucide-react": "0.469.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

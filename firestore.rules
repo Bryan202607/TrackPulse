@@ -21,7 +21,8 @@ service cloud.firestore {
                     && request.resource.data.role == 'member'
                     && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt'])
                     && short(request.resource.data.name, 80);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || request.auth.uid == uid;
     }
 
     match /zones/{id} {
@@ -60,7 +61,9 @@ service cloud.firestore {
         signedIn() && resource.data.ownerUid == request.auth.uid && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['position', 'lastSeen', 'stats']) && isWorkday())
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingAction'])
-              && (request.resource.data.pendingAction == null || request.resource.data.pendingAction in ['disconnect', 'delete']))));
+              && (request.resource.data.pendingAction == null || request.resource.data.pendingAction in ['disconnect', 'delete']))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['locationState'])
+              && request.resource.data.locationState in ['granted', 'denied', 'prompt'])));
       allow delete: if isAdmin();
     }
   }

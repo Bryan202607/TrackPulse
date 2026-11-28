@@ -100,3 +100,28 @@ L'admin voit tous les appareils et approuve les demandes de déconnexion ou de s
 - Windows peut afficher « Windows a protégé votre ordinateur » : l'application n'est pas signée (une signature de code est payante). Cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 - L'application de bureau est en mode démo (flotte simulée) tant qu'aucune clé Firebase n'est fournie à la compilation.
 - Test local : `npx vite build --mode electron --base=./ --outDir desktop/app --emptyOutDir`, puis dans `desktop` : `npm install` et `npm start`.
+
+## Version 0.9 : coque d'application et paramètres
+- Barre de navigation à gauche avec icônes (lucide-react), badge d'alertes, logo TrackPulse (SVG), favicon.
+- Page **Paramètres** : compte et déconnexion, thème (auto, clair, sombre), seuils de vitesse et de batterie, confidentialité, raccourcis, à propos.
+- Thème sombre (carte comprise). Sur mobile, la barre passe en bas de l'écran.
+- Nouvelle dépendance : `lucide-react` (icônes). Lancer `npm install`.
+
+## Version 1.0 : inspirée des plateformes de flotte
+- **Vue d'ensemble** : indicateurs (statuts, batterie, alertes, km, arrêts) et liste « à surveiller » (hors ligne, batterie faible, perdu).
+- **Groupes** : filtre par groupe (ville en démo ; champ `group` de l'appareil en mode réel).
+- **Alertes** : filtre par gravité, acquittement (une alerte traitée sort de la liste), badge des alertes à traiter.
+- **Score de conduite** : formule visible (100 − 8 par excès de vitesse), dans les rapports.
+- **Appareil perdu ou volé** : l'administrateur le signale ; alerte s'il bouge, étiquette « Perdu ».
+- Non faisable depuis une appli web : boîtier GPS embarqué, caméra embarquée, verrouillage ou effacement à distance (demande une inscription de l'appareil dans un outil de gestion type Intune).
+
+## Version 1.1 : réglages en liste groupée
+- Page Paramètres refaite : pastilles d'icônes colorées, sections (compte, appareil et localisation, affichage et alertes, sécurité et confidentialité, assistance, à propos), pages de détail avec retour.
+- Nouveautés : Mon profil, Localisation (état du suivi et de l'autorisation), Changer le mot de passe (e-mail de réinitialisation), Politique de confidentialité et Conditions d'utilisation (textes de travail à faire valider par un juriste), Aide et tutoriels, Signaler un bug (page de tickets GitHub, voir `src/lib/config.js`), Supprimer mon compte.
+- `firestore.rules` : un utilisateur peut supprimer son propre profil. À republier.
+
+## Version 1.2 : version automatique, localisation
+- **Numéro de version automatique** : `1.0.<nombre de commits>`. Chaque envoi sur GitHub crée un nouveau numéro, affiché dans Paramètres, Version (page « Mises à jour », avec date de compilation et bouton de vérification). L'installateur Windows porte le même numéro. Pour changer de majeur ou de mineur, modifier `version` dans `package.json`.
+- **Localisation** : sur un appareil enregistré, un bandeau demande d'activer la localisation si elle est coupée (jours ouvrés), et l'état est transmis aux administrateurs (« Loc. off », Vue d'ensemble). Une appli web ne peut pas l'activer de force ; l'appli native Android/iOS demande l'autorisation « toujours ».
+- `DESIGN.md` : contexte de design du projet.
+- `firestore.rules` : champ `locationState`. À republier.
