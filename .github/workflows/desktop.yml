@@ -8,9 +8,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Le programme d'installation porte le même numéro que le site : 1.0.<nombre de commits>.
+      - name: Numéro de version automatique
+        shell: bash
+        run: |
+          VER="1.0.$(git rev-list --count HEAD)"
+          cd desktop && npm pkg set version="$VER"
       - run: npm install
       # Compilation du site pour l'application de bureau (chemins relatifs, sans service worker).
       - run: npx vite build --mode electron --base=./ --outDir desktop/app --emptyOutDir
