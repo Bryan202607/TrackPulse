@@ -1,4 +1,5 @@
 # Sécurité
-- Ne jamais commiter `.env` (déjà dans `.gitignore`). Les clés Firebase web ne sont pas secrètes : ce sont les règles `firestore.rules` qui protègent les données.
-- Republier `firestore.rules` à chaque modification, et activer Firebase App Check.
+- Ne jamais commiter `.env` (déjà dans `.gitignore`). La clé « anon » de Supabase est publique par conception : la protection des données vient des règles RLS de `supabase/migrations`.
+- Ne jamais mettre la clé `service_role` dans l'appli, dans un fichier ou sur GitHub.
+- Vérifier régulièrement les « Advisors » de Supabase (Security) après chaque modification de la base.
 - Signaler une faille en privé au responsable du dépôt (pas dans une issue publique).

@@ -10,7 +10,6 @@
     "cap:sync": "vite build && cap sync"
   },
   "dependencies": {
-    "firebase": "^13.2.0",
     "leaflet": "^1.9.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -20,15 +19,13 @@
     "@capacitor/android": "^6.1.2",
     "@capacitor/ios": "^6.1.2",
     "@capacitor-community/background-geolocation": "^1.2.20",
-    "lucide-react": "0.469.0"
+    "lucide-react": "0.469.0",
+    "@supabase/supabase-js": "^2.45.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^5.4.11",
     "vite-plugin-pwa": "^0.21.1",
     "@capacitor/cli": "^6.1.2"
-  },
-  "overrides": {
-    "@grpc/grpc-js": "^1.14.6"
   }
 }

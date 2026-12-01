@@ -125,3 +125,24 @@ L'admin voit tous les appareils et approuve les demandes de déconnexion ou de s
 - **Localisation** : sur un appareil enregistré, un bandeau demande d'activer la localisation si elle est coupée (jours ouvrés), et l'état est transmis aux administrateurs (« Loc. off », Vue d'ensemble). Une appli web ne peut pas l'activer de force ; l'appli native Android/iOS demande l'autorisation « toujours ».
 - `DESIGN.md` : contexte de design du projet.
 - `firestore.rules` : champ `locationState`. À republier.
+
+## Version 1.3 : une entreprise ne voit jamais les données d'une autre
+- **Modèle** : `users/{uid}` (profil, rôle, `orgId`), `orgs/{orgId}` (entreprise) et, sous chaque entreprise, `devices`, `vehicles`, `zones`, `alerts`, `audit`. `invites/{code}` : invitations à usage unique, 7 jours.
+- **Isolation** : `firestore.rules` n'autorise l'accès à `orgs/{orgId}/...` qu'aux membres de cette entreprise ; un membre ne voit que ses appareils, un admin voit ceux de son entreprise. À republier, puis à tester dans le simulateur de règles avec deux entreprises.
+- **Comptes** : « Créer le compte de mon entreprise » (le créateur devient admin) ou « J'ai un code d'invitation ». Panneau **Équipe** (admin) : membres, rôles, invitations.
+- **Cloud Function** : `functions/index.js` surveille `orgs/{orgId}/devices/{id}` et écrit les alertes dans la même entreprise. À redéployer.
+- Les anciennes données (collections `devices`, `zones`... à la racine) ne sont plus lues : repartir à zéro, ou les migrer.
+- Les véhicules sont prévus dans les règles (`orgs/{orgId}/vehicles`) ; l'écran de gestion viendra ensuite.
+- Alternative Supabase : voir la discussion dans la conversation (PostgreSQL + règles RLS sur `org_id`).
+
+## Supabase (préparation)
+- `supabase/migrations/0001_init.sql` : schéma complet (entreprises, appareils, véhicules, historique des positions, zones, alertes, journal, invitations), règles RLS, contrôle du suivi sur le serveur (jours et heures de travail, consentement), alertes calculées par la base, temps réel.
+- `supabase/functions/ingest` : réception des positions des boîtiers GPS (Traccar) pour les engins.
+- `supabase/README.md` : mise en place. L'interface utilise encore Firebase ; le branchement est l'étape suivante.
+
+## Version 2.0 : interface branchée sur Supabase
+- Firebase est retiré (paquet, règles, fonction serveur) : les anciens fichiers `firestore.rules`, `firebase.json` et le dossier `functions` peuvent être supprimés de GitHub. Variables : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (vides = mode démo).
+- Comptes : l'inscription garde le nom de l'entreprise (ou le code d'invitation) ; à la première connexion après confirmation de l'e-mail, l'entreprise est créée ou rejointe (fonctions `create_org` et `join_org`).
+- Les alertes, la dernière position et le contrôle des jours et heures de travail sont faits par la base (déclencheurs SQL). L'appli lit en temps réel ; chaque entreprise ne reçoit que ses lignes (RLS).
+- Aperçu public ou appli Windows connectés à Supabase : ajouter les secrets `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans GitHub (Settings, Secrets and variables, Actions).
+- Pas encore migré : rapports hebdomadaires en mode réel (km et temps à zéro), historique de trajet, écran des véhicules.
