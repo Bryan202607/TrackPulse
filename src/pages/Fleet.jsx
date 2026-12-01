@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from 'react'
-import { Bell, FileText, LayoutDashboard, PanelLeft, Radar, ScrollText, Settings, Smartphone } from 'lucide-react'
+import { Bell, FileText, LayoutDashboard, PanelLeft, Radar, ScrollText, Settings, Smartphone, Users } from 'lucide-react'
 import { useFleet, useOnline } from '../lib/useFleet'
 import { isWeekend } from '../lib/schedule'
 import { csvCell, exportTrail, hms } from '../lib/format'
@@ -10,13 +10,14 @@ import MapView from '../components/MapView.jsx'
 import Sidebar from '../components/Sidebar.jsx'
 import Drawer from '../components/Drawer.jsx'
 import SettingsPanel from '../components/SettingsPanel.jsx'
+import TeamPanel from '../components/TeamPanel.jsx'
 import LocationGate from '../components/LocationGate.jsx'
 import { Logo } from '../components/Icons.jsx'
 import { AlertsPanel, AuditPanel, OverviewPanel, ReportPanel, Sheet, ZonesPanel } from '../components/Panels.jsx'
 
 const Devices = lazy(() => import('./Devices.jsx'))
 const Tracker = lazy(() => import('../Tracker.jsx'))
-const TITLES = { overview: 'Vue d’ensemble', alerts: 'Alertes', zones: 'Zones', report: 'Rapport hebdomadaire', audit: 'Journal d’audit', devices: 'Appareils', settings: 'Paramètres' }
+const TITLES = { team: 'Équipe', overview: 'Vue d’ensemble', alerts: 'Alertes', zones: 'Zones', report: 'Rapport hebdomadaire', audit: 'Journal d’audit', devices: 'Appareils', settings: 'Paramètres' }
 
 export default function Fleet({ user, onSignOut }) {
   const { devices, loading } = useFleet()
@@ -73,7 +74,7 @@ export default function Fleet({ user, onSignOut }) {
     ['alerts', Bell, 'Alertes', unackedCount()],
     ['zones', Radar, 'Zones', 0],
     ['report', FileText, 'Rapports', 0],
-    ...(isAdmin ? [['audit', ScrollText, 'Journal', 0]] : []),
+    ...(isAdmin ? [['team', Users, 'Équipe', 0], ['audit', ScrollText, 'Journal', 0]] : []),
     ...(!DEMO ? [['devices', Smartphone, 'Appareils', 0]] : [])
   ]
   const toggle = (k) => setSheet(sheet === k ? null : k)
@@ -100,6 +101,7 @@ export default function Fleet({ user, onSignOut }) {
           {sheet === 'alerts' && <AlertsPanel />}
           {sheet === 'zones' && <ZonesPanel isAdmin={isAdmin} user={user} />}
           {sheet === 'report' && <ReportPanel devices={devices} onExport={exportReport} />}
+          {sheet === 'team' && <TeamPanel user={user} />}
           {sheet === 'audit' && <AuditPanel />}
           {sheet === 'settings' && <SettingsPanel user={user} isAdmin={isAdmin} onSignOut={logout} openSheet={setSheet} />}
           {sheet === 'devices' && <Suspense fallback={null}><Devices user={user} isAdmin={isAdmin} devices={devices} deviceId={deviceId} setDeviceId={setDeviceId} /></Suspense>}
@@ -110,7 +112,7 @@ export default function Fleet({ user, onSignOut }) {
       {!DEMO && user.verified === false && <div className="banner" style={{ bottom: 152 }} role="status">E-mail non vérifié : vérifiez-le puis reconnectez-vous pour enregistrer un appareil.</div>}
       {weekend && <div className="banner" role="status">Suivi suspendu pendant le week-end. Il reprend lundi.</div>}
       {!DEMO && deviceId && <LocationGate />}
-      {!DEMO && deviceId && <Suspense fallback={null}><Tracker deviceId={deviceId} onGone={() => { localStorage.removeItem('deviceId'); setDeviceId(null) }} /></Suspense>}
+      {!DEMO && deviceId && <Suspense fallback={null}><Tracker deviceId={deviceId} orgId={user.orgId} onGone={() => { localStorage.removeItem('deviceId'); setDeviceId(null) }} /></Suspense>}
     </div>
   )
 }

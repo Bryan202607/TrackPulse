@@ -1,46 +1,38 @@
 import { useEffect } from 'react'
 import { Capacitor, registerPlugin } from '@capacitor/core'
-import { doc, increment, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
-import { db } from './firebase'
-import { isWeekend, weekKey } from './lib/schedule'
+import { isWeekend } from './lib/schedule'
 
 const BG = registerPlugin('BackgroundGeolocation')
 const native = Capacitor.isNativePlatform()
-const meters = (a, b, c, d) => Math.hypot((a - c) * 111320, (b - d) * 111320 * Math.cos((a * Math.PI) / 180))
 
 // Envoie la position de CET appareil (web : appli ouverte ; appli native : aussi en arrière-plan).
-// Rien n'est envoyé le week-end ni si l'appareil est déconnecté.
+// Les points sont mis en file d'attente hors réseau. Le serveur refuse tout point hors des jours et heures de travail.
 export default function Tracker({ deviceId, onGone }) {
   useEffect(() => {
     if (!deviceId) return
-    const ref = doc(db, 'devices', deviceId)
-    let watchId = null, active = false, last = null, perm = null
-    // Les administrateurs voient si la localisation est désactivée sur cet appareil.
-    navigator.permissions?.query({ name: 'geolocation' }).then((p) => {
-      perm = p
-      const report = () => updateDoc(ref, { locationState: p.state }).catch(() => {})
-      report(); p.onchange = report
-    }).catch(() => {})
+    let watchId = null, active = false, perm = null, sb = null, alive = true
+    const queue = []
 
-    const onPos = async ({ latitude: la, longitude: ln, accuracy, speed, heading }) => {
+    const flush = async () => {
+      if (!queue.length || !sb) return
+      const batch = queue.splice(0, 50)
+      const { error } = await sb.from('device_positions').insert(batch)
+      // Refus du serveur (suivi suspendu) : points abandonnés. Autre erreur (réseau) : on réessaiera.
+      if (error && !/suspendu|non autoris|refus/i.test(error.message)) queue.unshift(...batch)
+      if (queue.length > 500) queue.splice(0, queue.length - 500)
+    }
+    const onPos = async ({ latitude, longitude, accuracy, speed, heading }) => {
       if (isWeekend()) return stop()
       const b = await navigator.getBattery?.().catch(() => null)
-      const now = Date.now(), moving = (speed ?? 0) * 3.6 > 3
-      const dt = last ? Math.min((now - last.t) / 1000, 60) : 0
-      const m = last ? meters(last.la, last.ln, la, ln) : 0
-      last = { t: now, la, ln }
-      const w = `stats.${weekKey()}`
-      updateDoc(ref, {
-        position: { lat: la, lng: ln, accuracy, heading: heading ?? 0, speed: speed ?? 0, battery: b ? Math.round(b.level * 100) : 100 },
-        lastSeen: serverTimestamp(),
-        [`${w}.km`]: increment(m > Math.max(accuracy, 10) ? m / 1000 : 0),
-        [`${w}.movingSec`]: increment(moving ? dt : 0),
-        [`${w}.idleSec`]: increment(moving ? 0 : dt)
-      }).catch(() => {})
+      queue.push({
+        device_id: deviceId, t: new Date().toISOString(), lat: latitude, lng: longitude,
+        accuracy, speed: speed ?? 0, heading: heading ?? 0, battery: b ? Math.round(b.level * 100) : null
+      })
+      flush()
     }
     const stop = () => {
       if (watchId !== null && watchId !== 'pending') native ? BG.removeWatcher({ id: watchId }) : navigator.geolocation.clearWatch(watchId)
-      watchId = null; last = null
+      watchId = null
     }
     const start = () => {
       if (watchId !== null) return
@@ -55,14 +47,28 @@ export default function Tracker({ deviceId, onGone }) {
       }
     }
     const tick = () => (active && !isWeekend() ? start() : stop())
-
-    const unsub = onSnapshot(ref, (s) => {
-      if (!s.exists()) { stop(); onGone(); return }
-      active = s.data().status === 'active'
+    // L'appareil a-t-il été déconnecté ou supprimé par un administrateur ?
+    const check = async () => {
+      const { data } = await sb.from('devices').select('status').eq('id', deviceId).maybeSingle()
+      if (!alive) return
+      if (!data) { stop(); onGone(); return }
+      active = data.status === 'active'
       tick()
+    }
+
+    import('./supabase').then((m) => {
+      if (!alive) return
+      sb = m.supabase
+      // Les administrateurs voient si la localisation est désactivée sur cet appareil.
+      navigator.permissions?.query({ name: 'geolocation' }).then((p) => {
+        perm = p
+        const report = () => sb.from('devices').update({ location_state: p.state }).eq('id', deviceId).then(() => {})
+        report(); p.onchange = report
+      }).catch(() => {})
+      check()
     })
-    const timer = setInterval(tick, 60000)
-    return () => { stop(); unsub(); clearInterval(timer); if (perm) perm.onchange = null }
+    const timer = setInterval(() => { if (sb) { check(); flush() } }, 30000)
+    return () => { alive = false; stop(); clearInterval(timer); if (perm) perm.onchange = null }
   }, [deviceId])
 
   return null

@@ -1,27 +1,37 @@
 import { DEMO } from './session'
 import { fleet } from './simulator'
-import { weekKey } from './schedule'
 
 const trails = new Map()
-function fromDoc(id, v) {
-  const p = v.position, seen = v.lastSeen?.toMillis?.() || 0
-  const tr = trails.get(id) || []
-  if (p && (!tr.length || tr.at(-1)[1] !== p.lat || tr.at(-1)[2] !== p.lng)) tr.push([seen || Date.now(), p.lat, p.lng])
+// Convertit une ligne de la table « devices » au format utilisé par l'interface.
+function fromRow(v) {
+  const seen = v.last_seen ? new Date(v.last_seen).getTime() : 0
+  const tr = trails.get(v.id) || []
+  if (v.lat != null && (!tr.length || tr.at(-1)[1] !== v.lat || tr.at(-1)[2] !== v.lng)) tr.push([seen || Date.now(), v.lat, v.lng])
   if (tr.length > 600) tr.shift()
-  trails.set(id, tr)
-  const st = v.stats?.[weekKey()] || {}
-  const off = v.status !== 'active' || !p || Date.now() - seen > 300000
-  const kmh = (p?.speed || 0) * 3.6
+  trails.set(v.id, tr)
+  const off = v.status !== 'active' || v.lat == null || Date.now() - seen > 300000
+  const kmh = (v.speed || 0) * 3.6
   return {
-    ...v, id, user: v.userName, group: v.group || null, locationOff: v.locationState === 'denied', lat: p?.lat ?? null, lng: p?.lng ?? null, heading: p?.heading || 0, speed: kmh,
-    battery: p?.battery ?? 100, signal: 3, accuracy: Math.round(p?.accuracy || 0), offline: off,
-    lastSeen: seen || Date.now(), status: off ? 'offline' : kmh > 3 ? 'moving' : 'idle', trail: tr, km: st.km || 0, movingSec: st.movingSec || 0, idleSec: st.idleSec || 0
+    id: v.id, name: v.name, brand: v.brand, color: v.color, type: v.kind, deviceStatus: v.status,
+    status: off ? 'offline' : kmh > 3 ? 'moving' : 'idle', offline: off,
+    user: v.user_name, userName: v.user_name, ownerUid: v.owner, pendingAction: v.pending_action, lost: v.lost, group: null,
+    lat: v.lat, lng: v.lng, heading: v.heading || 0, speed: kmh, battery: v.battery ?? 100, signal: 3,
+    accuracy: Math.round(v.accuracy || 0), lastSeen: seen || Date.now(), trail: tr, km: 0, movingSec: 0, idleSec: 0,
+    locationOff: v.location_state === 'denied'
   }
 }
-export async function startSource(user) {
+// La base ne renvoie que les appareils autorisés (entreprise et rôle) : le filtrage est fait côté serveur (RLS).
+export async function startSource() {
   if (DEMO) return () => {}
-  const { db } = await import('../firebase'); const fs = await import('firebase/firestore')
-  const base = fs.collection(db, 'devices')
-  const q = user.role === 'admin' ? base : fs.query(base, fs.where('ownerUid', '==', user.uid))
-  return fs.onSnapshot(q, (s) => fleet.setAll(s.docs.map((x) => fromDoc(x.id, x.data()))))
+  const { supabase } = await import('../supabase')
+  const refresh = async () => {
+    const { data } = await supabase.from('devices').select('*')
+    fleet.setAll((data || []).map(fromRow))
+  }
+  await refresh()
+  let t
+  const soon = () => { clearTimeout(t); t = setTimeout(refresh, 500) }
+  const channel = supabase.channel('devices-live').on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, soon).subscribe()
+  const poll = setInterval(refresh, 30000) // filet de sécurité si le temps réel s'interrompt
+  return () => { clearInterval(poll); clearTimeout(t); supabase.removeChannel(channel); trails.clear(); fleet.setAll([]) }
 }

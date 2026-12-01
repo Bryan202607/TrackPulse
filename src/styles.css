@@ -186,3 +186,6 @@ html[data-theme='dark'] .t-gray { --c: #94A3B8; } html[data-theme='dark'] .t-ind
 .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .tag.warn { background: #D97706; }
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* v1.3 : comptes par entreprise */
+@media (max-width: 800px) { input, select, textarea { font-size: 16px; } }
+.login-form form .secondary { width: 100%; }

@@ -4,7 +4,7 @@ import { DEMO, deleteAccount, resetPassword } from '../lib/session'
 import { audit } from '../lib/ops'
 import { isWeekend } from '../lib/schedule'
 import { BUG_URL } from '../lib/config'
-import { getSettings, updateSettings } from '../lib/settings'
+import { getSettings, saveOrgLimits, updateSettings } from '../lib/settings'
 
 // Ligne de réglage : pastille d'icône colorée, libellé, valeur ou flèche (comme les réglages d'une appli mobile).
 function Row({ icon: Icon, tone = 'blue', label, sub, value, onClick, danger }) {
@@ -20,12 +20,12 @@ function Row({ icon: Icon, tone = 'blue', label, sub, value, onClick, danger }) 
 }
 const Group = ({ title, children }) => <div className="sgroup">{title && <h4>{title}</h4>}{children}</div>
 
-function NumField({ label, value, min, max, onCommit }) {
+function NumField({ label, value, min, max, onCommit, disabled }) {
   const [v, setV] = useState(String(value))
   const commit = () => { const n = Math.min(max, Math.max(min, Math.round(Number(v)) || value)); setV(String(n)); onCommit(n) }
   return (
     <label>{label}
-      <input type="number" min={min} max={max} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <input type="number" disabled={disabled} min={min} max={max} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </label>
   )
 }
@@ -34,6 +34,7 @@ function ProfilePage({ user, isAdmin }) {
   return (
     <>
       <div className="kv"><span>E-mail</span><span className="mono">{user.email}</span></div>
+      {user.orgName && <div className="kv"><span>Entreprise</span><span>{user.orgName}</span></div>}
       <div className="kv"><span>Rôle</span><span>{isAdmin ? 'Administrateur' : 'Membre'}</span></div>
       <p className="muted small">Un administrateur voit tous les appareils et gère les zones. Un membre ne voit que ses propres appareils.</p>
     </>
@@ -49,13 +50,13 @@ function AppearancePage() {
     </div>
   )
 }
-function AlertsPage() {
+function AlertsPage({ canEdit }) {
   const s = getSettings()
   return (
     <>
-      <NumField label="Limite de vitesse (km/h)" value={s.speed} min={10} max={200} onCommit={(n) => updateSettings({ speed: n })} />
-      <NumField label="Batterie faible (%)" value={s.battery} min={5} max={50} onCommit={(n) => updateSettings({ battery: n })} />
-      <p className="muted small">{DEMO ? 'Ces seuils s’appliquent à cet écran.' : 'Ces seuils s’appliquent à cet écran. Les alertes envoyées par le serveur utilisent 60 km/h et 20 %.'}</p>
+      <NumField label="Limite de vitesse (km/h)" value={s.speed} min={10} max={200} disabled={!canEdit} onCommit={(n) => { updateSettings({ speed: n }); saveOrgLimits() }} />
+      <NumField label="Batterie faible (%)" value={s.battery} min={5} max={50} disabled={!canEdit} onCommit={(n) => { updateSettings({ battery: n }); saveOrgLimits() }} />
+      <p className="muted small">{DEMO ? 'Ces seuils s’appliquent à cet écran.' : 'Ces seuils sont communs à l’entreprise et appliqués par le serveur. Seul un administrateur peut les modifier.'}</p>
     </>
   )
 }
@@ -167,7 +168,7 @@ export default function SettingsPanel({ user, isAdmin, onSignOut, openSheet }) {
   const pages = {
     profile: ['Mon profil', <ProfilePage key="p" user={user} isAdmin={isAdmin} />],
     appearance: ['Apparence', <AppearancePage key="a" />],
-    alerts: ['Alertes', <AlertsPage key="l" />],
+    alerts: ['Alertes', <AlertsPage key="l" canEdit={DEMO || isAdmin} />],
     location: ['Localisation', <LocationPage key="o" />],
     password: ['Changer le mot de passe', <PasswordPage key="w" user={user} />],
     privacy: ['Politique de confidentialité', <PrivacyPage key="c" />],
@@ -189,7 +190,7 @@ export default function SettingsPanel({ user, isAdmin, onSignOut, openSheet }) {
   return (
     <>
       <Group title="Mon compte">
-        <Row icon={User} tone="blue" label={user.email} sub={isAdmin ? 'Administrateur' : 'Membre'} onClick={go('profile')} />
+        <Row icon={User} tone="blue" label={user.email} sub={`${user.orgName ? user.orgName + ' · ' : ''}${isAdmin ? 'Administrateur' : 'Membre'}`} onClick={go('profile')} />
       </Group>
       <Group title="Appareil et localisation">
         {!DEMO && <Row icon={Smartphone} tone="teal" label="Mon appareil" onClick={() => openSheet('devices')} />}

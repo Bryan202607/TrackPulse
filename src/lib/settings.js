@@ -1,4 +1,5 @@
 import { ops } from './ops'
+import { DEMO } from './session'
 
 const KEY = 'settings'
 const DEFAULTS = { theme: 'auto', speed: 60, battery: 20 }
@@ -17,6 +18,11 @@ export function updateSettings(patch) {
   s = { ...s, ...patch }
   try { localStorage.setItem(KEY, JSON.stringify(s)) } catch {}
   apply()
+}
+// Mode réel : les seuils sont enregistrés dans la base (communs à l'entreprise, appliqués par le serveur).
+export function saveOrgLimits() {
+  if (DEMO) return
+  import('../supabase').then(({ supabase }) => supabase.from('org_settings').update({ speed_limit: s.speed, battery_limit: s.battery }).eq('org_id', ops.orgId)).catch(() => {})
 }
 media?.addEventListener?.('change', apply)
 apply()
