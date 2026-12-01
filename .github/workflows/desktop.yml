@@ -22,6 +22,9 @@ jobs:
       - run: npm install
       # Compilation du site pour l'application de bureau (chemins relatifs, sans service worker).
       - run: npx vite build --mode electron --base=./ --outDir desktop/app --emptyOutDir
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - run: npm install
         working-directory: desktop
       - run: npx electron-builder --win --publish never
