@@ -17,14 +17,14 @@ jobs:
       - name: Numéro de version automatique
         shell: bash
         run: |
-          VER="1.0.$(git rev-list --count HEAD)"
+          VER="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").$(git rev-list --count HEAD)"
           cd desktop && npm pkg set version="$VER"
       - run: npm install
       # Compilation du site pour l'application de bureau (chemins relatifs, sans service worker).
       - run: npx vite build --mode electron --base=./ --outDir desktop/app --emptyOutDir
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://zvsimunfsomjqgbwwbjx.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_DD29pMWTAsZC43ol6ThIHA_caCz4up7' }}
       - run: npm install
         working-directory: desktop
       - run: npx electron-builder --win --publish never
