@@ -189,3 +189,10 @@ html[data-theme='dark'] .t-gray { --c: #94A3B8; } html[data-theme='dark'] .t-ind
 /* v1.3 : comptes par entreprise */
 @media (max-width: 800px) { input, select, textarea { font-size: 16px; } }
 .login-form form .secondary { width: 100%; }
+/* v1.1 : panneaux déplaçables */
+.panel { animation-fill-mode: backwards; } /* « both » figeait transform et empêchait le déplacement et le geste de fermeture */
+.drag-handle { user-select: none; touch-action: none; cursor: grab; }
+.drag-handle:active { cursor: grabbing; }
+.news { margin: 0; padding-left: 20px; line-height: 1.6; }
+@media (max-width: 1100px) { .sheet .drag-handle { cursor: default; touch-action: auto; } }
+@media (max-width: 800px) { .drawer .drag-handle { cursor: default; touch-action: auto; } }

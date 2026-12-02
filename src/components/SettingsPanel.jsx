@@ -4,6 +4,7 @@ import { DEMO, deleteAccount, resetPassword } from '../lib/session'
 import { audit } from '../lib/ops'
 import { isWeekend } from '../lib/schedule'
 import { BUG_URL } from '../lib/config'
+import { CHANGELOG } from '../lib/changelog'
 import { getSettings, saveOrgLimits, updateSettings } from '../lib/settings'
 
 // Ligne de réglage : pastille d'icône colorée, libellé, valeur ou flèche (comme les réglages d'une appli mobile).
@@ -112,8 +113,10 @@ function DeletePage({ user, onDone }) {
     </>
   )
 }
-function UpdatePage() {
+export function UpdatePage() {
   const [msg, setMsg] = useState('')
+  const mm = __APP_VERSION__.split('.').slice(0, 2).join('.')
+  const news = CHANGELOG.find((c) => c.v === mm)
   const check = async () => {
     setMsg('Vérification…')
     try {
@@ -126,6 +129,7 @@ function UpdatePage() {
     <>
       <div className="kv"><span>Version installée</span><span className="mono">{__APP_VERSION__}</span></div>
       <div className="kv"><span>Compilée le</span><span className="mono">{__BUILD_DATE__}</span></div>
+      {news && <><h3 className="sub-h">Nouveautés de la version {mm}</h3><ul className="news">{news.items.map((t) => <li key={t}>{t}</li>)}</ul></>}
       <p className="muted">Le numéro augmente automatiquement à chaque nouvelle version publiée.</p>
       <button className="primary" onClick={check}><RefreshCw size={15} /> Vérifier maintenant</button>
       {msg && <p role="status">{msg}</p>}

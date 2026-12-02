@@ -1,15 +1,23 @@
 import { useState } from 'react'
+import { useDraggable, useMedia } from '../lib/useDraggable'
 import { Check, X } from 'lucide-react'
 import { STATUS, hms } from '../lib/format'
 import { overview, safetyScore } from '../lib/stats'
 import { ack, isAcked, isLost, ops, removeZone, unackedCount } from '../lib/ops'
 
-export const Sheet = ({ title, onClose, children }) => (
-  <aside className="panel sheet">
-    <header><strong>{title}</strong><button className="icon" onClick={onClose} aria-label="Fermer"><X size={16} /></button></header>
-    <div className="sheet-body">{children}</div>
-  </aside>
-)
+export function Sheet({ title, onClose, onFocus, z, pos, onMove, children }) {
+  const wide = useMedia('(min-width: 1101px)')
+  const { ref, handlers } = useDraggable({ pos, onMove, enabled: wide })
+  return (
+    <aside className="panel sheet" ref={ref} style={{ zIndex: z }} onPointerDown={onFocus}>
+      <header className="drag-handle" {...handlers} title={wide ? 'Glisser pour déplacer · double-clic pour replacer' : undefined}>
+        <strong>{title}</strong>
+        <button className="icon" onClick={onClose} aria-label={`Fermer : ${title}`}><X size={16} /></button>
+      </header>
+      <div className="sheet-body">{children}</div>
+    </aside>
+  )
+}
 
 export function AlertsPanel() {
   const [level, setLevel] = useState('all')

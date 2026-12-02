@@ -46,7 +46,7 @@ as $$ select exists (select 1 from auth.users where id = auth.uid() and email_co
 
 -- Distance en mètres entre deux points (formule de haversine), sans extension.
 create function public.dist_m(lat1 double precision, lng1 double precision, lat2 double precision, lng2 double precision)
-returns double precision language sql immutable
+returns double precision language sql immutable set search_path = ''
 as $$ select 12742000 * asin(least(1, sqrt(power(sin(radians(lat2 - lat1) / 2), 2)
   + cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))) $$;
 

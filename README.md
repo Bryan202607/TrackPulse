@@ -146,3 +146,12 @@ L'admin voit tous les appareils et approuve les demandes de déconnexion ou de s
 - Les alertes, la dernière position et le contrôle des jours et heures de travail sont faits par la base (déclencheurs SQL). L'appli lit en temps réel ; chaque entreprise ne reçoit que ses lignes (RLS).
 - Aperçu public ou appli Windows connectés à Supabase : ajouter les secrets `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans GitHub (Settings, Secrets and variables, Actions).
 - Pas encore migré : rapports hebdomadaires en mode réel (km et temps à zéro), historique de trajet, écran des véhicules.
+
+## Version 2.1 : base Supabase en service
+- Projet Supabase `trackpulse` créé et schéma appliqué ; isolation entre entreprises testée sur la vraie base. Voir `supabase/README.md`.
+- L'aperçu publié et l'appli Windows se connectent à ce projet (valeurs par défaut dans les workflows ; remplaçables par des secrets GitHub). Pour garder un aperçu en démo, définir les secrets avec une valeur vide n'est pas suffisant : retirer les lignes `VITE_SUPABASE_*` du workflow.
+
+## Version 1.1
+- **Panneaux déplaçables** : glisser l'en-tête (double-clic : position d'origine). Plusieurs panneaux ouverts en même temps, chacun avec son bouton Fermer ; cliquer sur un panneau le place au premier plan ; `Échap` ferme celui du dessus. Positions mémorisées. Sur téléphone et petite tablette, les panneaux restent des feuilles basses (non déplaçables).
+- **Version** : `package.json` donne le début (1.1) ; le troisième nombre est le nombre de commits (1.1.57). L'installateur Windows suit le même numéro. Après une mise à jour, un message annonce la nouvelle version et ses nouveautés (`src/lib/changelog.js` à compléter à chaque 1.x).
+- **Avertissement Windows (SmartScreen)** : il vient de l'absence de signature numérique. Voir la discussion : signer chaque version avec un certificat de signature de code ; la confiance se construit avec le temps ; ou installer l'appli depuis le navigateur (PWA), ce qui n'affiche pas cet avertissement.

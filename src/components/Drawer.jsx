@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Crosshair, Download, ShieldAlert, X } from 'lucide-react'
 import { isLost } from '../lib/ops'
+import { useDraggable, useMedia } from '../lib/useDraggable'
 import { STATUS, ago, coord, exportTrail, hms, nearestPlace } from '../lib/format'
 import { Signal } from './Sidebar.jsx'
 
@@ -42,14 +43,16 @@ function useSheetDrag(onClose) {
   }
 }
 
-export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCenter, onExport, onZone, onLost }) {
+export default function Drawer({ d, isAdmin, replay, setReplay, onClose, onCenter, onExport, onZone, onLost, pos, onMove, onFocus, z }) {
   const last = Math.max(0, d.trail.length - 1)
   const { ref, handlers } = useSheetDrag(onClose)
+  const desktop = useMedia('(min-width: 801px)')
+  const drag = useDraggable({ ref, pos, onMove, enabled: desktop })
   const s = STATUS[d.status]
   return (
-    <aside className="panel drawer" ref={ref}>
+    <aside className="panel drawer" ref={ref} style={{ zIndex: z }} onPointerDown={onFocus}>
       <div className="grab" {...handlers} aria-hidden="true" />
-      <header>
+      <header className="drag-handle" {...drag.handlers}>
         <div><strong>{d.name}</strong><div className="mono muted">{d.id}</div></div>
         <button className="icon" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
       </header>
