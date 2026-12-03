@@ -19,7 +19,7 @@
     "@capacitor/android": "^6.1.2",
     "@capacitor/ios": "^6.1.2",
     "@capacitor-community/background-geolocation": "^1.2.20",
-    "lucide-react": "0.469.0",
+    "lucide-react": "0.577.0",
     "@supabase/supabase-js": "^2.45.0"
   },
   "devDependencies": {
